@@ -1,5 +1,5 @@
-// Native unit tests: pio test -e native (with PLATFORMIO_TEST_DIR pointing here; see the
-// dmx bench's tools/native_tests.py), or any host compiler plus Unity.
+// Native unit tests (Unity, no Arduino dependency): any host C++17 compiler plus Unity, or
+// PlatformIO `pio test` in a project with a native env whose test dir points here.
 #include <string.h>
 #include <unity.h>
 
@@ -51,7 +51,7 @@ void test_captured_packets_agree() {
   TEST_ASSERT_EQUAL_HEX8_ARRAY(before, dmx, 20);
 }
 
-// Regression (backlog bug 3): payloadID 19 wrote 28 bytes at dmxBuffer[532] (past the end),
+// Regression: payloadID 19 wrote 28 bytes at dmxBuffer[532] (past the end),
 // then a wrap copy from dmxData[-20].
 void test_payload_id_beyond_universe_rejected() {
   for (unsigned id = 19; id <= 255; id++) {
