@@ -18,6 +18,8 @@
 #include <RF24.h>
 #include <RingBuf.h>
 
+#include "WirelessDMXPacket.h"
+
 #define DMX_BUFSIZE                   512   // Total number of channels in a DMX universe
 #define WDMX_PAYLOAD_SIZE              32   // Payload size in the NRF24L01 protocol
 #define WDMX_HEADER_SIZE                4   // Header size in the NRF24L01 protocol
@@ -52,6 +54,8 @@ class WirelessDMXReceiver
       uint16_t highestChannelID; // Highest channel ID in the universe (not necessarily in this packet). Basically, highestChannelID + 1 = numChannels.
       uint8_t dmxData[WDMX_PAYLOAD_SIZE-WDMX_HEADER_SIZE];
     };
+    static_assert(sizeof(wdmxReceiveBuffer::dmxData) == WDMX_DATA_PER_PACKET, "wireless DMX packets carry 28 slots");
+    static_assert(sizeof(wdmxReceiveBuffer) == WDMX_PAYLOAD_SIZE, "wireless DMX packets are 32 bytes");
     
     WirelessDMXReceiver(int cePin, int csnPin);
 

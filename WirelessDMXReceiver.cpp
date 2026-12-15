@@ -134,6 +134,12 @@ void WirelessDMXReceiver::_dmxReceiveLoop()
         continue;
       }
 
+      if (rxBuf.payloadID > WDMX_MAX_PAYLOAD_ID) {
+        // Packet for slots beyond the universe (payloadID 19+ would write past dmxBuffer). Ignore.
+        _rxInvalid++;
+        continue;
+      }
+
       if (firstFrame) {
         firstFrame = false;
       } else {
@@ -148,13 +154,8 @@ void WirelessDMXReceiver::_dmxReceiveLoop()
       esp_task_wdt_reset();
       _lastRxMillis = millis();
 
-      int dmxChanStart = rxBuf.payloadID* sizeof(rxBuf.dmxData);
-
-      // put payload into dmx buffer. If data goes beyond 512 channels, wrap over.
-      memcpy(&dmxBuffer[dmxChanStart], &rxBuf.dmxData, min(sizeof(rxBuf.dmxData), sizeof(dmxBuffer)-dmxChanStart));
-      if (dmxChanStart+sizeof(rxBuf.dmxData) > sizeof(dmxBuffer)) {
-        memcpy(&dmxBuffer, &rxBuf.dmxData[sizeof(dmxBuffer)-dmxChanStart], dmxChanStart+sizeof(rxBuf.dmxData)-sizeof(dmxBuffer));
-      }
+      // Put payload into dmx buffer. Packet 18 wraps past slot 512 to slot 1 (WirelessDMXPacket.h).
+      wdmx_apply_payload(dmxBuffer, rxBuf.payloadID, rxBuf.dmxData);
     }
   }
 }
