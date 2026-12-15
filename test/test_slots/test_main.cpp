@@ -1,5 +1,5 @@
-// Native unit tests: pio test -e native (with PLATFORMIO_TEST_DIR pointing here; see the
-// dmx bench's tools/native_tests.py), or any host compiler plus Unity.
+// Native unit tests (Unity, no Arduino dependency): any host C++17 compiler plus Unity, or
+// PlatformIO `pio test` in a project with a native env whose test dir points here.
 #include <limits.h>
 #include <string.h>
 #include <unity.h>
