@@ -19,6 +19,7 @@
 #include <RingBuf.h>
 
 #include "WirelessDMXPacket.h"
+#include "WirelessDMXSlots.h"
 
 #define DMX_BUFSIZE                   512   // Total number of channels in a DMX universe
 #define WDMX_PAYLOAD_SIZE              32   // Payload size in the NRF24L01 protocol
@@ -62,8 +63,9 @@ class WirelessDMXReceiver
     void begin(wdmxID_t ID=AUTO);
     void begin(wdmxID_t ID, std::function<void()> scanCallback);
 
-    uint8_t getValue(unsigned int address) const { return (dmxBuffer[address-1]); };
-    void getValues(unsigned int startAddress, unsigned int length, void* buffer) const { memcpy(buffer, &dmxBuffer[startAddress-1], length); };
+    // DMX addresses are 1..512. Addresses outside that range read as 0.
+    uint8_t getValue(unsigned int address) const { return wdmx_get_slot(dmxBuffer, address); };
+    void getValues(unsigned int startAddress, unsigned int length, void* buffer) const { wdmx_get_slots(dmxBuffer, startAddress, length, buffer); };
 
     wdmxID_t getId() const { return (_ID); };
     const unsigned int getChannel() const { return (_channel); };
