@@ -1,0 +1,43 @@
+{
+  "name": "WirelessDMXReceiver",
+  "version": "0.1.0",
+  "description": "Receiver for the cheap nRF24L01-based wireless DMX transmitters.",
+  "keywords": "dmx, dmx512, nrf24l01, rf24, wireless, lighting, theater",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/carstenkoester/WirelessDMXReceiver.git"
+  },
+  "authors": [
+    {
+      "name": "Carsten Koester",
+      "url": "https://github.com/carstenkoester",
+      "maintainer": true
+    }
+  ],
+  "license": "MPL-2.0",
+  "homepage": "https://github.com/carstenkoester/WirelessDMXReceiver",
+  "frameworks": "arduino",
+  "platforms": "espressif32",
+  "headers": [
+    "WirelessDMXReceiver.h"
+  ],
+  "export": {
+    "exclude": [
+      "test",
+      "pcb",
+      "platformio.ini"
+    ]
+  },
+  "dependencies": [
+    {
+      "owner": "nrf24",
+      "name": "RF24",
+      "version": "^1.4.11"
+    },
+    {
+      "owner": "locoduino",
+      "name": "RingBuffer",
+      "version": "^1.0.5"
+    }
+  ]
+}
