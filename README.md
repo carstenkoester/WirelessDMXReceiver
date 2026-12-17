@@ -5,25 +5,73 @@ implement a Wireless DMX receiver compatible with several commercially available
 
 Based on the analysis found at <https://juskihackery.wordpress.com/2021/01/31/how-the-cheap-wireless-dmx-boards-use-the-nrf24l01-protocol/>.
 
-## TL;DR;
+Several inexpensive 2.4 GHz wireless DMX transmitters (and receivers) are built around the
+nRF24L01 radio. This library lets an ESP32 with an nRF24L01 module receive them: it scans the RF
+channels (and transmitter IDs) until it finds the transmitter, then receives in a background
+task on the ESP32's second core and keeps a 512-slot DMX buffer up to date.
 
-```
-WirelessDMXReceiver receiver(RF24_PIN_CE, RF24_PIN_CSN, STATUS_LED_PIN);
+## Usage
 
-void setup() { 
-  receiver.begin();
+```cpp
+#include <WirelessDMXReceiver.h>
+
+WirelessDMXReceiver receiver(RF24_PIN_CE, RF24_PIN_CSN);
+
+void setup() {
+  receiver.begin(AUTO);   // or the transmitter's ID colour: RED, GREEN, YELLOW, BLUE, ...
 }
 
 void loop() {
-  analogWrite(LED_PIN, receiver.getValue(DMX_ADDRESS));
+  analogWrite(LED_PIN, receiver.getValue(DMX_ADDRESS));   // DMX address 1..512
 }
 ```
 
-On `begin()`, the library spawns a parallel thread that continuously receives and updates `receiver.dmxBuffer`. In other words, the `dmxBuffer` array always contains the most recent received data. The status LED will slowly be pulsing to indicate data being received.
+`isLocked()`, `getChannel()` and `getId()` report what was found; `rxCount()`, `rxInvalid()`,
+`rxSeqErrors()` and `rxOverruns()` count packets and errors.
 
-The current implementation is somewhat linked to Arduino ESP32 (used with Adafruit Huzzah32 boards) and uses the ESP32's second core to run the receive thread, for maximum real-time data processing (but at the expense of portability). Future improvements to this library may include compatibility with other boards, and will likely decouple the status LED from the core module.
+The receive task feeds the ESP32 task watchdog with every packet. The core's default watchdog
+(5 s, then restart) is shorter than a channel scan, so raise it with
+`esp_task_wdt_reconfigure()` (see the example).
+
+Example: [`Receiver`](examples/Receiver/Receiver.ino). For DMX-controlled props built on this
+library, see [dmxGadget](https://github.com/carstenkoester/dmxGadget).
+
+## Protocol
+
+- nRF24L01 at 250 kbps, CRC16, no auto-acknowledge, 32-byte payloads.
+- 5-byte address derived from RF channel and transmitter ID: channel, ID, ~channel, ~ID,
+  channel + ID.
+- Payload: magic byte (0x80; some transmitters send 0xA0 at the start of each new DMX frame),
+  payload ID (0-18), 16-bit highest channel number, then 28 DMX slots. Payload 18 wraps past
+  slot 512 back to slot 1.
+
+## Packet capture
+
+Define `WDMX_CAPTURE` for the whole build (not only the sketch) to get `startCapture()`,
+`isCaptureBufferFull()`, `stopCapture()` and `printCapture()`, which record raw packets for
+troubleshooting. Off by default, as the buffer takes 64 KB of RAM.
+
+## Hardware
+
+[`pcb/`](pcb/) has a passive FeatherWing adapter for a generic nRF24L01 module (Fusion 360 files
+and Gerbers).
+
+## Installation
+
+- **Arduino IDE**: copy or clone this repository into your `libraries` folder, and install RF24
+  and RingBuffer from the Library Manager.
+- **PlatformIO**: `lib_deps = https://github.com/carstenkoester/WirelessDMXReceiver.git`
+  (pulls in RF24 and RingBuffer).
+
 ## License
 
 The library is licensed under the [Mozilla Public License 2.0](LICENSE) (MPL-2.0): use it in
 any project, open source or not. If you distribute changed versions of the library's own files,
 those files stay under the MPL.
+
+The examples in [`examples/`](examples/) are licensed under [0BSD](examples/LICENSE): copy them
+into your own sketches and change them freely, without any conditions.
+
+The [RF24](https://github.com/nRF24/RF24) library this library depends on is licensed under the
+GPL-2.0: firmware that includes it is subject to the GPL-2.0 when you distribute it. MPL-2.0
+code can be combined with GPL-2.0 code (MPL-2.0 section 3.3).
