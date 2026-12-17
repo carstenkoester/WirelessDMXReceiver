@@ -1,3 +1,8 @@
+// SPDX-License-Identifier: MPL-2.0
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at
+// https://mozilla.org/MPL/2.0/.
+
 /*
   WirelessDMXSlots.h - Bounds-checked reads from a 512-slot DMX buffer.
   Kept free of Arduino dependencies so it can be unit tested natively (test/).
