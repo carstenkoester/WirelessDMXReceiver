@@ -34,6 +34,11 @@ void loop() {
 `isLocked()`, `getChannel()` and `getId()` report what was found; `rxCount()`, `rxInvalid()`,
 `rxSeqErrors()` and `rxOverruns()` count packets and errors.
 
+`begin()` returns false if the nRF24L01 does not respond (missing, badly wired or failed), at
+the start or during the scan; the receiver does not start then. While receiving,
+`radioConnected()` turns false if the module stops responding (checked once a second while no
+data arrives).
+
 The receive task feeds the ESP32 task watchdog with every packet. The core's default watchdog
 (5 s, then restart) is shorter than a channel scan, so raise it with
 `esp_task_wdt_reconfigure()` (see the example).

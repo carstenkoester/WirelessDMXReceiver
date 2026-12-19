@@ -64,8 +64,15 @@ class WirelessDMXReceiver
     
     WirelessDMXReceiver(int cePin, int csnPin);
 
-    void begin(wdmxID_t ID=AUTO);
-    void begin(wdmxID_t ID, std::function<void()> scanCallback);
+    // Start the radio and scan for a transmitter (blocking until one is found). Returns false,
+    // without starting to receive, if the nRF24L01 does not respond: missing, badly wired or
+    // failed, at the start or during the scan.
+    bool begin(wdmxID_t ID=AUTO);
+    bool begin(wdmxID_t ID, std::function<void()> scanCallback);
+
+    // False once the nRF24L01 stopped responding. Checked in begin(), during the scan, and once
+    // a second while receiving nothing.
+    bool radioConnected() const { return (_radioConnected); };
 
     // DMX addresses are 1..512. Addresses outside that range read as 0.
     uint8_t getValue(unsigned int address) const { return wdmx_get_slot(dmxBuffer, address); };
@@ -100,6 +107,7 @@ class WirelessDMXReceiver
     wdmxID_t _ID;
     unsigned int _channel;
     bool _locked;
+    volatile bool _radioConnected = false;
     unsigned long _lastRxMillis = 0;
 
     unsigned int _rxCount = 0;     // Number of frames received
