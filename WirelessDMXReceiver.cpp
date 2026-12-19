@@ -65,6 +65,13 @@ bool WirelessDMXReceiver::_scanChannel()
   _radio.openReadingPipe(0, _getAddress(_channel, _ID));
   _radio.startListening();
   _radio.setChannel(_channel);
+  if (_radio.getChannel() != _channel) {
+    // The module did not take the channel: it is not responding correctly. begin() stops
+    // scanning and reports it like a missing module.
+    Serial.printf("RF24 chip did not take channel %d (reads %d)\n", _channel, _radio.getChannel());
+    _radioConnected = false;
+    return(false);
+  }
   if (debug) {
     Serial.printf("SCAN: Channel %d (%d), unit ID %d, address %llx\n", _radio.getChannel(), _channel, _ID, _getAddress(_channel, _ID));
   }
@@ -96,8 +103,10 @@ void WirelessDMXReceiver::_scanNext()
     return;
   }
 
+  // After the last channel, start over at channel 0. With an automatic ID, move on to the
+  // next ID; with a configured ID, keep it.
   _channel++;
-  if (_channel > 126) {
+  if (_channel > WDMX_MAX_CHANNEL) {
     _channel = 0;
     if (_configID == AUTO) {
       if (_ID < WHITE) {
@@ -223,6 +232,7 @@ bool WirelessDMXReceiver::begin(wdmxID_t ID, std::function<void()> scanCallback)
   }
 
   // Scan for receiver. If we were given a callback function, invoke the callback function between scan attempts. Restart after scanning all channels in all IDs three times.
+  const unsigned int max_scans = 3 * wdmxID_t::WHITE * (WDMX_MAX_CHANNEL + 1);
   unsigned int scan_count = 0;
   while(!_locked) {
     scan_count++;
@@ -233,8 +243,8 @@ bool WirelessDMXReceiver::begin(wdmxID_t ID, std::function<void()> scanCallback)
     if (scanCallback) {
       scanCallback();
     }
-    if(scan_count > (3 * wdmxID_t::WHITE * 126)) {
-      Serial.printf("Exhausted %d attempts, restarting\n", (3 * wdmxID_t::WHITE * 126));
+    if(scan_count > max_scans) {
+      Serial.printf("Exhausted %d attempts, restarting\n", max_scans);
       ESP.restart();
     }
   }
