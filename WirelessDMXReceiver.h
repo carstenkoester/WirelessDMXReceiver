@@ -40,7 +40,7 @@ enum wdmxID_t {                             // Unit IDs (aka ID LED Codes, or Ch
   GREEN = 2,
   YELLOW = 3,
   BLUE = 4,
-  MANGENTA = 5,
+  MAGENTA = 5,
   CYAN = 6,
   WHITE = 7
 };
