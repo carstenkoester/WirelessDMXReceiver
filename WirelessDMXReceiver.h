@@ -27,6 +27,7 @@
 
 #define DMX_BUFSIZE                   512   // Total number of channels in a DMX universe
 #define WDMX_PAYLOAD_SIZE              32   // Payload size in the NRF24L01 protocol
+#define WDMX_MAX_CHANNEL              125   // nRF24L01 RF channels are 0..125 (2400..2525 MHz)
 #define WDMX_HEADER_SIZE                4   // Header size in the NRF24L01 protocol
 #define WDMX_MAGIC_1                 0x80   // Magic number expected in byte 0 of most packet
 #define WDMX_MAGIC_2                 0xA0   // Magic number received in every 14th packet. Not sure what the significance of that is.
