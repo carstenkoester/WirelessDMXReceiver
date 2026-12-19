@@ -52,11 +52,13 @@ bool WirelessDMXReceiver::_scanChannel()
   wdmxReceiveBuffer rxBuf;
 
   /*
-   * We've seen instances where the chip has poor contact and becomes unresponsive. If this happens, reset.
+   * We've seen instances where the chip has poor contact and becomes unresponsive. begin() then
+   * stops scanning and reports it.
    */
   if (!_radio.isChipConnected()) {
-    Serial.printf("RF24 chip appears not connected, restarting\n");
-    ESP.restart();
+    Serial.printf("RF24 chip not responding\n");
+    _radioConnected = false;
+    return(false);
   }
 
   _radio.flush_rx();
@@ -114,7 +116,20 @@ void WirelessDMXReceiver::_dmxReceiveLoop()
   uint8_t prevPayloadID = 0;
   bool firstFrame = true;
 
+  unsigned long lastRadioCheck = millis();
+
   while (true) {
+    // While nothing arrives, check once a second that the radio still responds. (When it
+    // doesn't, nothing feeds the task watchdog either, and the application sees no data.)
+    if ((millis() - _lastRxMillis > 1000) && (millis() - lastRadioCheck > 1000)) {
+      lastRadioCheck = millis();
+      bool connected = _radio.isChipConnected();
+      if (!connected && _radioConnected) {
+        Serial.printf("RF24 chip not responding\n");
+      }
+      _radioConnected = connected;
+    }
+
     if (_radio.rxFifoFull()) {
       _rxOverruns++;
     }
@@ -174,17 +189,17 @@ WirelessDMXReceiver::WirelessDMXReceiver(int cePin, int csnPin)
 {
 }
 
-void WirelessDMXReceiver::begin(wdmxID_t ID)
+bool WirelessDMXReceiver::begin(wdmxID_t ID)
 {
-  begin(ID, nullptr);
+  return begin(ID, nullptr);
 }
 
-void WirelessDMXReceiver::begin(wdmxID_t ID, std::function<void()> scanCallback)
-{ 
-  if (!_radio.begin()){
-    if (debug) {
-      Serial.println("ERROR: failed to start radio");
-    }
+bool WirelessDMXReceiver::begin(wdmxID_t ID, std::function<void()> scanCallback)
+{
+  _radioConnected = _radio.begin() && _radio.isChipConnected();
+  if (!_radioConnected) {
+    Serial.printf("RF24 chip not found (check the module and its wiring)\n");
+    return(false);
   }
 
   _radio.setDataRate(RF24_250KBPS);
@@ -212,6 +227,9 @@ void WirelessDMXReceiver::begin(wdmxID_t ID, std::function<void()> scanCallback)
   while(!_locked) {
     scan_count++;
     _scanNext();
+    if (!_radioConnected) {
+      return(false);
+    }
     if (scanCallback) {
       scanCallback();
     }
@@ -235,6 +253,7 @@ void WirelessDMXReceiver::begin(wdmxID_t ID, std::function<void()> scanCallback)
     0                       /* Core where the task should run */
   );
   esp_task_wdt_add(_dmxReceiveTask);
+  return(true);
 }
 
 void WirelessDMXReceiver::startCapture()
