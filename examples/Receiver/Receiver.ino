@@ -27,11 +27,16 @@ void setup() {
   esp_task_wdt_config_t wdt = { .timeout_ms = 120000, .idle_core_mask = 0x01, .trigger_panic = true };
   esp_task_wdt_reconfigure(&wdt);
 
-  receiver.begin(AUTO);    // or the transmitter's ID colour: RED, GREEN, YELLOW, ...
+  // or the transmitter's ID colour: RED, GREEN, YELLOW, ...
+  if (!receiver.begin(AUTO)) {
+    Serial.println("nRF24L01 not found: check the module and its wiring");
+  }
 }
 
 void loop() {
-  if (receiver.isLocked()) {
+  if (!receiver.radioConnected()) {
+    Serial.println("nRF24L01 not responding");
+  } else if (receiver.isLocked()) {
     Serial.printf("RF channel %u, DMX 1-4: %3u %3u %3u %3u\n", receiver.getChannel(),
                   receiver.getValue(1), receiver.getValue(2), receiver.getValue(3), receiver.getValue(4));
   } else {
