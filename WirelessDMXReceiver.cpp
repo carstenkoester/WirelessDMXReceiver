@@ -183,9 +183,18 @@ void WirelessDMXReceiver::_dmxReceiveLoop()
       _lastRxMillis = millis();
 
       // Put payload into dmx buffer. Packet 18 wraps past slot 512 to slot 1 (WirelessDMXPacket.h).
+      portENTER_CRITICAL(&_bufferLock);
       wdmx_apply_payload(dmxBuffer, rxBuf.payloadID, rxBuf.dmxData);
+      portEXIT_CRITICAL(&_bufferLock);
     }
   }
+}
+
+void WirelessDMXReceiver::getValues(unsigned int startAddress, unsigned int length, void* buffer) const
+{
+  portENTER_CRITICAL(&_bufferLock);
+  wdmx_get_slots(dmxBuffer, startAddress, length, buffer);
+  portEXIT_CRITICAL(&_bufferLock);
 }
 
 void WirelessDMXReceiver::_startDMXReceiveThread(void* _this)

@@ -77,7 +77,10 @@ class WirelessDMXReceiver
 
     // DMX addresses are 1..512. Addresses outside that range read as 0.
     uint8_t getValue(unsigned int address) const { return wdmx_get_slot(dmxBuffer, address); };
-    void getValues(unsigned int startAddress, unsigned int length, void* buffer) const { wdmx_get_slots(dmxBuffer, startAddress, length, buffer); };
+    // The receive task (core 0) cannot write the buffer while this copies, so no payload is
+    // half old, half new. A transmitter sends a universe as 19 payloads, one after the other:
+    // slots from different payloads can still come from different DMX frames.
+    void getValues(unsigned int startAddress, unsigned int length, void* buffer) const;
 
     wdmxID_t getId() const { return (_ID); };
     const unsigned int getChannel() const { return (_channel); };
@@ -117,6 +120,7 @@ class WirelessDMXReceiver
     unsigned int _rxSeqErrors = 0; // Number of times we detected a gap in sequence numbers
 
     RF24 _radio;
+    mutable portMUX_TYPE _bufferLock = portMUX_INITIALIZER_UNLOCKED;   // receive task vs. getValues()
     TaskHandle_t _dmxReceiveTask;
 
     bool _capture;
