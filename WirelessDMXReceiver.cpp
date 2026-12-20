@@ -186,6 +186,13 @@ void WirelessDMXReceiver::_dmxReceiveLoop()
       portENTER_CRITICAL(&_bufferLock);
       wdmx_apply_payload(dmxBuffer, rxBuf.payloadID, rxBuf.dmxData);
       portEXIT_CRITICAL(&_bufferLock);
+    } else {
+      // Nothing received: sleep one tick (1 ms) instead of polling the radio continuously,
+      // which kept core 0 about half busy. The radio's receive FIFO holds 3 payloads, about
+      // 5 ms at a full universe's ~540 payloads/s, so nothing is lost while the task sleeps.
+      // (The nRF24L01's IRQ line would allow waiting for a payload instead, but adapter
+      // boards do not all connect it.)
+      vTaskDelay(1);
     }
   }
 }
