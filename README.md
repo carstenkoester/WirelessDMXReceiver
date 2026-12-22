@@ -13,7 +13,7 @@ measurements.
 Several inexpensive 2.4 GHz wireless DMX transmitters (and receivers) are built around the
 nRF24L01 radio. This library lets an ESP32 with an nRF24L01 module receive them: it scans the RF
 channels (and transmitter IDs) until it finds the transmitter, then receives in a background
-task on the ESP32's second core and keeps a 512-slot DMX buffer up to date.
+task on core 0 (the sketch's `loop()` runs on core 1) and keeps a 512-slot DMX buffer up to date.
 
 ## Usage
 

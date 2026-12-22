@@ -43,7 +43,7 @@ void test_packet_18_wraps_to_slot_1() {
   TEST_ASSERT_EQUAL_HEX8(0xEE, mem[3]);                  // nor before it
 }
 
-// Real packets from capture.txt (wdmx-neopixel): packet 18's slots 1..20 repeat packet 0's.
+// Real packets from extras/capture.txt in dmx-gadgets: packet 18's slots 1..20 repeat packet 0's.
 void test_captured_packets_agree() {
   const uint8_t pkt0[28] = {0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff,
                             0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x00};

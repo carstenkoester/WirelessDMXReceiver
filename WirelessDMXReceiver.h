@@ -8,11 +8,9 @@
   Carsten Koester, carsten@ckoester.net, May-2024.
 */
 
-// Radio code from https://juskihackery.wordpress.com/2021/01/31/how-the-cheap-wireless-dmx-boards-use-the-nrf24l01-protocol/
+// Radio code from https://oscarnet.eu/how-the-cheap-wireless-dmx-boards-use-the-nrf24l01-protocol/
 
-// 540 transmissions per second
-// 540/18 = 30 full universe transmissions per second
-// Bit 8 set (header A0 instead of 80) when new DMX frame received by transmitter
+// About 540 payloads per second; 19 payloads per universe = about 28 full universes per second.
 
 #ifndef WirelessDMXReceiver_h
 #define WirelessDMXReceiver_h
@@ -29,10 +27,10 @@
 #define WDMX_PAYLOAD_SIZE              32   // Payload size in the NRF24L01 protocol
 #define WDMX_MAX_CHANNEL              125   // nRF24L01 RF channels are 0..125 (2400..2525 MHz)
 #define WDMX_HEADER_SIZE                4   // Header size in the NRF24L01 protocol
-#define WDMX_MAGIC_1                 0x80   // Magic number expected in byte 0 of most packet
-#define WDMX_MAGIC_2                 0xA0   // Magic number received in every 14th packet. Not sure what the significance of that is.
+#define WDMX_MAGIC_1                 0x80   // Magic number in byte 0 of most packets
+#define WDMX_MAGIC_2                 0xA0   // Sent by some transmitters instead at the start of each new DMX frame
 
-// Enable the following to support DMX packet capture. This is disabled by default to reduce stack memory usage.
+// Enable the following to support DMX packet capture. This is disabled by default: the buffer takes 64 KB of RAM.
 // #define WDMX_CAPTURE
 
 enum wdmxID_t {                             // Unit IDs (aka ID LED Codes, or Channel Groups, depending on manufacturer)

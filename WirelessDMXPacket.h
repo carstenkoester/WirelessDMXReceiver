@@ -10,7 +10,7 @@
   Each 32-byte packet carries a 4-byte header (magic, payloadID, uint16 highestChannelID) and
   28 DMX slots: packet n carries slots n*28+1 .. n*28+28. A full 512-slot universe is packets
   0..18; packet 18 carries slots 505..512 and then wraps around to slots 1..20 (confirmed in
-  capture.txt of wdmx-neopixel).
+  extras/capture.txt of dmx-gadgets).
 */
 #ifndef WirelessDMXPacket_h
 #define WirelessDMXPacket_h
