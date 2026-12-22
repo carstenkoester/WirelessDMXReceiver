@@ -1,3 +1,0 @@
-  - RF24 related:
-      - After all scan attempts are exhausted the receiver restarts the ESP32: keep that, or keep
-        scanning and report through a callback? (issue #9)

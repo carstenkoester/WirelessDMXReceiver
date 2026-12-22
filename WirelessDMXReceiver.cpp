@@ -15,7 +15,7 @@
  * Helper function to convert a (Unit ID, Channel ID) tuple into the
  * RF24 header structure that is used for this tuple.
  *
- * Ref https://juskihackery.wordpress.com/2021/01/31/how-the-cheap-wireless-dmx-boards-use-the-nrf24l01-protocol/
+ * Ref https://oscarnet.eu/how-the-cheap-wireless-dmx-boards-use-the-nrf24l01-protocol/
  * for a description of these values.
  *
  */
@@ -247,7 +247,7 @@ bool WirelessDMXReceiver::begin(wdmxID_t ID, std::function<void()> scanCallback)
     _ID = _configID;
   }
 
-  // Scan for receiver. If we were given a callback function, invoke the callback function between scan attempts. Restart after scanning all channels in all IDs three times.
+  // Scan for a transmitter. If we were given a callback function, invoke the callback function between scan attempts. Restart after scanning all channels in all IDs three times.
   const unsigned int max_scans = 3 * wdmxID_t::WHITE * (WDMX_MAX_CHANNEL + 1);
   unsigned int scan_count = 0;
   while(!_locked) {
@@ -268,11 +268,11 @@ bool WirelessDMXReceiver::begin(wdmxID_t ID, std::function<void()> scanCallback)
   // Clear the DMX buffer
   memset(&dmxBuffer, 0x00, sizeof(dmxBuffer)); // Clear DMX buffer
 
-  // Start the output task
+  // Start the receive task
   xTaskCreatePinnedToCore(
     _startDMXReceiveThread, /* Function to implement the task */
     "DMX Receive Thread",   /* Name of the task */
-    10000,                  /* Stack size in words */
+    10000,                  /* Stack size in bytes */
     this,                   /* Task input parameter */
     0,                      /* Priority of the task */
     &_dmxReceiveTask,       /* Task handle. */
