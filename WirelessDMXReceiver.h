@@ -75,6 +75,11 @@ class WirelessDMXReceiver
     bool begin(wdmxID_t ID=AUTO);
     bool begin(wdmxID_t ID, std::function<bool()> scanCallback);
 
+    // Call receiveCallback for every payload received (about 540 per second), in the receive task:
+    // keep it short. changed: at least one slot has a new value (transmitters repeat the universe all
+    // the time). Set it before begin().
+    void onReceive(std::function<void(bool changed)> receiveCallback) { _receiveCallback = receiveCallback; };
+
     // False once the nRF24L01 stopped responding. Checked in begin(), during the scan, and once
     // a second while receiving nothing.
     bool radioConnected() const { return (_radioConnected); };
@@ -127,6 +132,7 @@ class WirelessDMXReceiver
     RF24 _radio;
     mutable portMUX_TYPE _bufferLock = portMUX_INITIALIZER_UNLOCKED;   // receive task vs. getValues()
     TaskHandle_t _dmxReceiveTask;
+    std::function<void(bool changed)> _receiveCallback = nullptr;
 
     bool _capture;
 #ifdef WDMX_CAPTURE

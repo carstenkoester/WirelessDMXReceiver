@@ -23,7 +23,8 @@
 #define WDMX_MAX_PAYLOAD_ID      ((WDMX_DMX_SLOTS + WDMX_DATA_PER_PACKET - 1) / WDMX_DATA_PER_PACKET - 1)  // 18
 
 // Copy one packet's 28 data bytes into dmxBuffer (512 bytes, dmxBuffer[0] = slot 1).
-// Returns false, and leaves dmxBuffer untouched, for a payloadID beyond the universe.
+// Returns true if that changed at least one slot. A payloadID beyond the universe leaves dmxBuffer
+// untouched and returns false.
 inline bool wdmx_apply_payload(uint8_t* dmxBuffer, uint8_t payloadID, const uint8_t* data)
 {
   if (payloadID > WDMX_MAX_PAYLOAD_ID) {
@@ -34,10 +35,12 @@ inline bool wdmx_apply_payload(uint8_t* dmxBuffer, uint8_t payloadID, const uint
   if (first > WDMX_DATA_PER_PACKET) {
     first = WDMX_DATA_PER_PACKET;
   }
-  memcpy(dmxBuffer + start, data, first);
-  if (first < WDMX_DATA_PER_PACKET) {
-    memcpy(dmxBuffer, data + first, WDMX_DATA_PER_PACKET - first);  // wrap to slot 1
+  unsigned int wrapped = WDMX_DATA_PER_PACKET - first;   // these go to slot 1 onwards
+  if (memcmp(dmxBuffer + start, data, first) == 0 && memcmp(dmxBuffer, data + first, wrapped) == 0) {
+    return false;
   }
+  memcpy(dmxBuffer + start, data, first);
+  memcpy(dmxBuffer, data + first, wrapped);
   return true;
 }
 
