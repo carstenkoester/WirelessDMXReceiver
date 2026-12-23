@@ -191,6 +191,7 @@ void WirelessDMXReceiver::_dmxReceiveLoop()
       // Nothing received: sleep one tick (1 ms) instead of polling the radio continuously,
       // which kept core 0 about half busy. The radio's receive FIFO holds 3 payloads, about
       // 5 ms at a full universe's ~540 payloads/s, so nothing is lost while the task sleeps.
+      // This needs a task priority above 0 (see begin()).
       // (The nRF24L01's IRQ line would allow waiting for a payload instead, but adapter
       // boards do not all connect it.)
       vTaskDelay(1);
@@ -269,13 +270,16 @@ bool WirelessDMXReceiver::begin(wdmxID_t ID, std::function<void()> scanCallback)
   // Clear the DMX buffer
   memset(&dmxBuffer, 0x00, sizeof(dmxBuffer)); // Clear DMX buffer
 
-  // Start the receive task
+  // Start the receive task. Its priority must be above the idle task's (0): at priority 0 the
+  // two share core 0 and the 1 ms sleep in _dmxReceiveLoop() really took 2 ms, close to the
+  // ~1.85 ms between payloads. The radio then often got into a state where it returned the
+  // same payloads again and again (issue #18).
   xTaskCreatePinnedToCore(
     _startDMXReceiveThread, /* Function to implement the task */
     "DMX Receive Thread",   /* Name of the task */
     10000,                  /* Stack size in bytes */
     this,                   /* Task input parameter */
-    0,                      /* Priority of the task */
+    1,                      /* Priority of the task */
     &_dmxReceiveTask,       /* Task handle. */
     0                       /* Core where the task should run */
   );
