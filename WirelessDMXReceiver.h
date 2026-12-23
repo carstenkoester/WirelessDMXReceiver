@@ -8,7 +8,8 @@
   Carsten Koester, carsten@ckoester.net, May-2024.
 */
 
-// Radio code from https://oscarnet.eu/how-the-cheap-wireless-dmx-boards-use-the-nrf24l01-protocol/
+// Radio code originally from juskihackery, https://juskihackery.wordpress.com/2021/01/31/how-the-cheap-wireless-dmx-boards-use-the-nrf24l01-protocol/
+// (the site is private now; archived at https://web.archive.org/web/20210320235654/https://juskihackery.wordpress.com/2021/01/31/how-the-cheap-wireless-dmx-boards-use-the-nrf24l01-protocol/)
 
 // About 540 payloads per second; 19 payloads per universe = about 28 full universes per second.
 
