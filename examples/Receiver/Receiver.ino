@@ -6,7 +6,7 @@
  * print the first channels once a second.
  *
  * Wiring: nRF24L01 module on the ESP32's default SPI pins, plus CE and CSN below.
- * The receiver scans all RF channels (and, with AUTO, all transmitter IDs) until it finds a
+ * The receiver scans all RF channels (and, unless begin() gets one, all transmitter IDs) until it finds a
  * transmitter, then receives in a background task.
  *
  * Once a transmitter is found, the receive task feeds the ESP32 task watchdog with every packet.
@@ -27,8 +27,8 @@ void setup() {
   esp_task_wdt_config_t wdt = { .timeout_ms = 120000, .idle_core_mask = 0x01, .trigger_panic = true };
   esp_task_wdt_reconfigure(&wdt);
 
-  // or the transmitter's ID colour: RED, GREEN, YELLOW, ...
-  if (!receiver.begin(AUTO)) {
+  // or only the transmitter with this ID colour: begin(WirelessDMXID::Red)
+  if (!receiver.begin()) {
     Serial.println("nRF24L01 not found: check the module and its wiring");
   }
 }

@@ -34,21 +34,18 @@
 // Enable the following to support DMX packet capture. This is disabled by default: the buffer takes 64 KB of RAM.
 // #define WDMX_CAPTURE
 
-enum wdmxID_t {                             // Unit IDs (aka ID LED Codes, or Channel Groups, depending on manufacturer)
-  AUTO = 0,
-  RED = 1,
-  GREEN = 2,
-  YELLOW = 3,
-  BLUE = 4,
-  MAGENTA = 5,
-  CYAN = 6,
-  WHITE = 7
+// Unit IDs (also called ID LED codes or channel groups, depending on the manufacturer): the colour of
+// the ID light on the transmitter. Not in capitals: display libraries define macros such as RED.
+enum class WirelessDMXID {
+  Auto = 0,   // scan for the ID too
+  Red = 1,
+  Green = 2,
+  Yellow = 3,
+  Blue = 4,
+  Magenta = 5,
+  Cyan = 6,
+  White = 7
 };
-
-inline wdmxID_t operator++ (wdmxID_t &id) {
-  id = static_cast<wdmxID_t>((static_cast<int>(id) + 1) % 8);
-  return id;
-}
 
 class WirelessDMXReceiver
 {
@@ -72,8 +69,8 @@ class WirelessDMXReceiver
     //   second: return true to go on scanning.
     // The radio is set up again before every pass over the channels, so the scan also recovers
     // from a module that lost power for a moment.
-    bool begin(wdmxID_t ID=AUTO);
-    bool begin(wdmxID_t ID, std::function<bool()> scanCallback);
+    bool begin(WirelessDMXID ID = WirelessDMXID::Auto);
+    bool begin(WirelessDMXID ID, std::function<bool()> scanCallback);
 
     // Call receiveCallback for every payload received (about 540 per second), in the receive task:
     // keep it short. changed: at least one slot has a new value (transmitters repeat the universe all
@@ -91,7 +88,7 @@ class WirelessDMXReceiver
     // slots from different payloads can still come from different DMX frames.
     void getValues(unsigned int startAddress, unsigned int length, void* buffer) const;
 
-    wdmxID_t getId() const { return (_ID); };
+    WirelessDMXID getId() const { return (_ID); };
     const unsigned int getChannel() const { return (_channel); };
     const bool isLocked() const { return (_locked); };
     const unsigned int rxCount() const { return (_rxCount); };
@@ -115,10 +112,10 @@ class WirelessDMXReceiver
     void _dmxReceiveLoop();
 
     static void _startDMXReceiveThread(void*);
-    uint64_t _getAddress(unsigned int channel, wdmxID_t ID);
+    uint64_t _getAddress(unsigned int channel, WirelessDMXID ID);
 
-    wdmxID_t _configID;
-    wdmxID_t _ID;
+    WirelessDMXID _configID;
+    WirelessDMXID _ID;
     unsigned int _channel;
     bool _locked;
     volatile bool _radioConnected = false;

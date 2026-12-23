@@ -23,7 +23,7 @@ task on core 0 (the sketch's `loop()` runs on core 1) and keeps a 512-slot DMX b
 WirelessDMXReceiver receiver(RF24_PIN_CE, RF24_PIN_CSN);
 
 void setup() {
-  receiver.begin(AUTO);   // or the transmitter's ID colour: RED, GREEN, YELLOW, BLUE, ...
+  receiver.begin();   // or only the transmitter with this ID colour: begin(WirelessDMXID::Red)
 }
 
 void loop() {
@@ -48,7 +48,7 @@ the core's default watchdog the board restarts after 5 s without data; raise it 
 `esp_task_wdt_reconfigure()` (see the example).
 
 Example: [`Receiver`](examples/Receiver/Receiver.ino). For DMX-controlled props built on this
-library, see [dmxGadget](https://github.com/carstenkoester/dmxGadget).
+library, see [DMXGadget](https://github.com/carstenkoester/DMXGadget).
 
 ## Protocol
 
