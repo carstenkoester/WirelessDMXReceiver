@@ -15,7 +15,8 @@
  * Helper function to convert a (Unit ID, Channel ID) tuple into the
  * RF24 header structure that is used for this tuple.
  *
- * Ref https://oscarnet.eu/how-the-cheap-wireless-dmx-boards-use-the-nrf24l01-protocol/
+ * Ref https://juskihackery.wordpress.com/2021/01/31/how-the-cheap-wireless-dmx-boards-use-the-nrf24l01-protocol/
+ * (archived at https://web.archive.org/web/20210320235654/https://juskihackery.wordpress.com/2021/01/31/how-the-cheap-wireless-dmx-boards-use-the-nrf24l01-protocol/)
  * for a description of these values.
  *
  */

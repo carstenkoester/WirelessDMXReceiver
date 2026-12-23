@@ -3,8 +3,8 @@
 Arduino library that uses RF24 (<https://www.arduino.cc/reference/en/libraries/rf24/>) to
 implement a Wireless DMX receiver compatible with several commercially available Wireless DMX transmitters.
 
-Based on the analysis in [How the cheap wireless DMX boards use the NRF24L01 protocol](https://oscarnet.eu/how-the-cheap-wireless-dmx-boards-use-the-nrf24l01-protocol/)
-(originally published on juskihackery.wordpress.com, which is now private).
+Based on the analysis in [How the cheap wireless DMX boards use the NRF24L01 protocol](https://web.archive.org/web/20210320235654/https://juskihackery.wordpress.com/2021/01/31/how-the-cheap-wireless-dmx-boards-use-the-nrf24l01-protocol/)
+by juskihackery (archived copy; the original site, juskihackery.wordpress.com, is now private).
 
 WirelessDMXReceiver is part of [dmx-gadgets](https://github.com/carstenkoester/dmx-gadgets), wireless
 DMX-controlled props for theater: look there for complete, buildable receivers, setup guides and
