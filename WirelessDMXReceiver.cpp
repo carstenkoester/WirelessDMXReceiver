@@ -20,7 +20,7 @@
  * for a description of these values.
  *
  */
-inline uint64_t WirelessDMXReceiver::_getAddress(unsigned int channel, wdmxID_t ID)
+inline uint64_t WirelessDMXReceiver::_getAddress(unsigned int channel, WirelessDMXID ID)
 {
   union wdmxAddress {
     struct {
@@ -74,7 +74,7 @@ bool WirelessDMXReceiver::_scanChannel()
     return(false);
   }
   if (debug) {
-    Serial.printf("SCAN: Channel %d (%d), unit ID %d, address %llx\n", _radio.getChannel(), _channel, _ID, _getAddress(_channel, _ID));
+    Serial.printf("SCAN: Channel %d (%d), unit ID %d, address %llx\n", _radio.getChannel(), _channel, static_cast<int>(_ID), _getAddress(_channel, _ID));
   }
 
   unsigned long started_waiting_at = micros(); // timeout setup
@@ -88,13 +88,13 @@ bool WirelessDMXReceiver::_scanChannel()
   _radio.read(&rxBuf, sizeof(rxBuf));
   if ((rxBuf.magic == WDMX_MAGIC_1) || (rxBuf.magic == WDMX_MAGIC_2)) {
     if (debug) {
-      Serial.printf("SCAN: Found a transmitter on channel %d, unit ID %d\n", _channel, _ID);
+      Serial.printf("SCAN: Found a transmitter on channel %d, unit ID %d\n", _channel, static_cast<int>(_ID));
     }
     return(true);
   }
 
   // If we got here, we found *something* but it wasn't valid Wireless DMX data
-  Serial.printf("SCAN: Found invalid data on channel %d, unit ID %d\n", _channel, _ID);
+  Serial.printf("SCAN: Found invalid data on channel %d, unit ID %d\n", _channel, static_cast<int>(_ID));
   return(false);
 }
 
@@ -110,12 +110,8 @@ void WirelessDMXReceiver::_scanNext()
   _channel++;
   if (_channel > WDMX_MAX_CHANNEL) {
     _channel = 0;
-    if (_configID == AUTO) {
-      if (_ID < WHITE) {
-        ++_ID;
-      } else {
-        _ID = RED;
-      }
+    if (_configID == WirelessDMXID::Auto) {
+      _ID = (_ID == WirelessDMXID::White) ? WirelessDMXID::Red : static_cast<WirelessDMXID>(static_cast<int>(_ID) + 1);
     }
   }
   return;
@@ -221,7 +217,7 @@ WirelessDMXReceiver::WirelessDMXReceiver(int cePin, int csnPin)
 {
 }
 
-bool WirelessDMXReceiver::begin(wdmxID_t ID)
+bool WirelessDMXReceiver::begin(WirelessDMXID ID)
 {
   return begin(ID, nullptr);
 }
@@ -243,7 +239,7 @@ bool WirelessDMXReceiver::_startRadio()
   return(true);
 }
 
-bool WirelessDMXReceiver::begin(wdmxID_t ID, std::function<bool()> scanCallback)
+bool WirelessDMXReceiver::begin(WirelessDMXID ID, std::function<bool()> scanCallback)
 {
   if (!_startRadio()) {
     return(false);
@@ -257,8 +253,8 @@ bool WirelessDMXReceiver::begin(wdmxID_t ID, std::function<bool()> scanCallback)
   _configID = ID;
   _channel = 0;
   _locked = false;
-  if (_configID == AUTO) {
-    _ID = RED;
+  if (_configID == WirelessDMXID::Auto) {
+    _ID = WirelessDMXID::Red;
   } else {
     _ID = _configID;
   }
