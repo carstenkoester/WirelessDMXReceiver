@@ -33,11 +33,12 @@ inline uint64_t WirelessDMXReceiver::_getAddress(unsigned int channel, WirelessD
     uint64_t uint64;
   } address;
 
+  uint8_t id = static_cast<uint8_t>(ID);
   address.structured.channel = channel;
-  address.structured.ID = ID;
+  address.structured.ID = id;
   address.structured.notChannel = ~channel;
-  address.structured.notID = ~ID;
-  address.structured.sum = channel + ID;
+  address.structured.notID = ~id;
+  address.structured.sum = channel + id;
 
   return address.uint64;
 }
