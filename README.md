@@ -34,13 +34,17 @@ void loop() {
 `isLocked()`, `getChannel()` and `getId()` report what was found; `rxCount()`, `rxInvalid()`,
 `rxSeqErrors()` and `rxOverruns()` count packets and errors.
 
-`begin()` returns false if the nRF24L01 does not respond (missing, badly wired or failed), at
-the start or during the scan; the receiver does not start then. While receiving,
+`begin()` scans until it finds a transmitter, however long that takes. It returns false if the
+nRF24L01 does not respond (missing, badly wired or failed), at the start or during the scan; the
+receiver does not start then. To stop the scan yourself, pass a callback: it is called after every
+channel, and `begin()` returns false when it returns false (`radioConnected()` stays true). The
+radio is set up again before every pass over the channels, which also recovers a module that lost
+power for a moment. While receiving,
 `radioConnected()` turns false if the module stops responding (checked once a second while no
 data arrives).
 
-The receive task feeds the ESP32 task watchdog with every packet. The core's default watchdog
-(5 s, then restart) is shorter than a channel scan, so raise it with
+Once a transmitter is found, the receive task feeds the ESP32 task watchdog with every packet. With
+the core's default watchdog the board restarts after 5 s without data; raise it with
 `esp_task_wdt_reconfigure()` (see the example).
 
 Example: [`Receiver`](examples/Receiver/Receiver.ino). For DMX-controlled props built on this

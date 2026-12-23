@@ -9,9 +9,9 @@
  * The receiver scans all RF channels (and, with AUTO, all transmitter IDs) until it finds a
  * transmitter, then receives in a background task.
  *
- * The receive task feeds the ESP32 task watchdog with every packet. The core's default (5 s,
- * then reboot) is too short for the channel scan, so setup() raises it: the board now restarts
- * (and scans again) when nothing has been received for 2 minutes.
+ * Once a transmitter is found, the receive task feeds the ESP32 task watchdog with every packet.
+ * setup() raises the watchdog from the core's default (5 s) to 2 minutes: the board restarts, and
+ * scans again, when it has received nothing for that long.
  */
 #include <WirelessDMXReceiver.h>
 #include <esp_task_wdt.h>
