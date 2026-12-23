@@ -1,0 +1,22 @@
+# arduino-lint, native unit tests, and builds on Arduino core 4.0 and 3.3. The steps are shared with the
+# other libraries: https://github.com/carstenkoester/dmx-gadgets/blob/main/.github/workflows/library-checks.yml
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    uses: carstenkoester/dmx-gadgets/.github/workflows/library-checks.yml@main
+    with:
+      library: WirelessDMXReceiver
