@@ -82,6 +82,7 @@ bool WirelessDMXReceiver::_scanChannel()
     if (micros() - started_waiting_at > 10000) {  // If waited longer than 10ms, indicate timeout and exit while loop
        return(false);
     }
+    delay(1);   // let other tasks run: the scan can go on for a long time
   }
 
   _radio.read(&rxBuf, sizeof(rxBuf));
@@ -221,7 +222,8 @@ bool WirelessDMXReceiver::begin(wdmxID_t ID)
   return begin(ID, nullptr);
 }
 
-bool WirelessDMXReceiver::begin(wdmxID_t ID, std::function<void()> scanCallback)
+// Initialize the radio module and set it up for wireless DMX. Sets _radioConnected.
+bool WirelessDMXReceiver::_startRadio()
 {
   _radioConnected = _radio.begin() && _radio.isChipConnected();
   if (!_radioConnected) {
@@ -234,6 +236,14 @@ bool WirelessDMXReceiver::begin(wdmxID_t ID, std::function<void()> scanCallback)
   _radio.setPALevel(RF24_PA_LOW);
   _radio.setAutoAck(false);
   _radio.setPayloadSize(WDMX_PAYLOAD_SIZE);
+  return(true);
+}
+
+bool WirelessDMXReceiver::begin(wdmxID_t ID, std::function<bool()> scanCallback)
+{
+  if (!_startRadio()) {
+    return(false);
+  }
 
   if (debug) {
     _radio.printPrettyDetails();
@@ -249,21 +259,23 @@ bool WirelessDMXReceiver::begin(wdmxID_t ID, std::function<void()> scanCallback)
     _ID = _configID;
   }
 
-  // Scan for a transmitter. If we were given a callback function, invoke the callback function between scan attempts. Restart after scanning all channels in all IDs three times.
-  const unsigned int max_scans = 3 * wdmxID_t::WHITE * (WDMX_MAX_CHANNEL + 1);
-  unsigned int scan_count = 0;
-  while(!_locked) {
-    scan_count++;
+  // Scan for a transmitter, over and over.
+  while (!_locked) {
     _scanNext();
     if (!_radioConnected) {
       return(false);
     }
-    if (scanCallback) {
-      scanCallback();
+    if (_locked) {
+      break;
     }
-    if(scan_count > max_scans) {
-      Serial.printf("Exhausted %d attempts, restarting\n", max_scans);
-      ESP.restart();
+    if (scanCallback && !scanCallback()) {
+      return(false);
+    }
+    // Before the next pass, set the radio up again. A module that lost power for a moment (loose
+    // contact) answers and takes the channel, but it is back to its power-on settings, among them
+    // another data rate, and would never receive anything.
+    if (_channel == 0 && !_startRadio()) {
+      return(false);
     }
   }
 

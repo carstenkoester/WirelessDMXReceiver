@@ -64,11 +64,16 @@ class WirelessDMXReceiver
     
     WirelessDMXReceiver(int cePin, int csnPin);
 
-    // Start the radio and scan for a transmitter (blocking until one is found). Returns false,
-    // without starting to receive, if the nRF24L01 does not respond: missing, badly wired or
-    // failed, at the start or during the scan.
+    // Start the radio and scan for a transmitter, until one is found. Returns false, without
+    // starting to receive,
+    // - if the nRF24L01 does not respond (missing, badly wired or failed), at the start or during
+    //   the scan: radioConnected() is false then;
+    // - if scanCallback returns false. It is called after every channel, about 100 times a
+    //   second: return true to go on scanning.
+    // The radio is set up again before every pass over the channels, so the scan also recovers
+    // from a module that lost power for a moment.
     bool begin(wdmxID_t ID=AUTO);
-    bool begin(wdmxID_t ID, std::function<void()> scanCallback);
+    bool begin(wdmxID_t ID, std::function<bool()> scanCallback);
 
     // False once the nRF24L01 stopped responding. Checked in begin(), during the scan, and once
     // a second while receiving nothing.
@@ -99,6 +104,7 @@ class WirelessDMXReceiver
     void printCapture();
 
   private:
+    bool _startRadio();
     bool _scanChannel();
     void _scanNext();
     void _dmxReceiveLoop();
