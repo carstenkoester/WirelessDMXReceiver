@@ -186,8 +186,12 @@ void WirelessDMXReceiver::_dmxReceiveLoop()
 
       // Put payload into dmx buffer. Packet 18 wraps past slot 512 to slot 1 (WirelessDMXPacket.h).
       portENTER_CRITICAL(&_bufferLock);
-      wdmx_apply_payload(dmxBuffer, rxBuf.payloadID, rxBuf.dmxData);
+      bool changed = wdmx_apply_payload(dmxBuffer, rxBuf.payloadID, rxBuf.dmxData);
       portEXIT_CRITICAL(&_bufferLock);
+
+      if (_receiveCallback) {
+        _receiveCallback(changed);
+      }
     } else {
       // Nothing received: sleep one tick (1 ms) instead of polling the radio continuously,
       // which kept core 0 about half busy. The radio's receive FIFO holds 3 payloads, about

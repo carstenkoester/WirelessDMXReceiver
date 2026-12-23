@@ -65,6 +65,22 @@ void test_payload_id_beyond_universe_rejected() {
   for (unsigned i = 0; i < sizeof(mem); i++) TEST_ASSERT_EQUAL_HEX8(0xEE, mem[i]);
 }
 
+void test_apply_reports_changes() {
+  uint8_t d[28];
+  memcpy(d, data, sizeof(d));
+  wdmx_apply_payload(dmx, 5, d);
+  TEST_ASSERT_FALSE(wdmx_apply_payload(dmx, 5, d));   // the same payload again
+  d[27] ^= 1;
+  TEST_ASSERT_TRUE(wdmx_apply_payload(dmx, 5, d));
+  TEST_ASSERT_EQUAL_HEX8(d[27], dmx[5 * 28 + 27]);
+
+  wdmx_apply_payload(dmx, 18, data);
+  TEST_ASSERT_FALSE(wdmx_apply_payload(dmx, 18, data));
+  dmx[19] ^= 1;                                       // slot 20: only in the part that wraps
+  TEST_ASSERT_TRUE(wdmx_apply_payload(dmx, 18, data));
+  TEST_ASSERT_EQUAL_HEX8(data[27], dmx[19]);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_max_payload_id_is_18);
@@ -73,5 +89,6 @@ int main() {
   RUN_TEST(test_packet_18_wraps_to_slot_1);
   RUN_TEST(test_captured_packets_agree);
   RUN_TEST(test_payload_id_beyond_universe_rejected);
+  RUN_TEST(test_apply_reports_changes);
   return UNITY_END();
 }
