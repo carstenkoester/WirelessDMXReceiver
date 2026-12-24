@@ -72,9 +72,9 @@ and Gerbers).
 
 ## Installation
 
-- **Arduino IDE**: copy or clone this repository into your `libraries` folder, and install RF24
-  and RingBuffer from the Library Manager.
-- **PlatformIO**: `lib_deps = https://github.com/carstenkoester/WirelessDMXReceiver.git`
+- **Arduino IDE**: install WirelessDMXReceiver from the Library Manager, and let it install RF24 and
+  RingBuffer too when it asks.
+- **PlatformIO**: `lib_deps = https://github.com/carstenkoester/WirelessDMXReceiver.git#1.0.0`
   (pulls in RF24 and RingBuffer).
 
 ## License

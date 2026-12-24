@@ -1,6 +1,6 @@
 {
   "name": "WirelessDMXReceiver",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Receiver for the cheap nRF24L01-based wireless DMX transmitters.",
   "keywords": "dmx, dmx512, nrf24l01, rf24, wireless, lighting, theater",
   "repository": {
