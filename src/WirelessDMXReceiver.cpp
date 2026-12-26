@@ -189,6 +189,9 @@ void WirelessDMXReceiver::_receiveNext()
   bool changed = wdmx_apply_payload(dmxBuffer, rxBuf.payloadID, rxBuf.dmxData);
   portEXIT_CRITICAL(&_bufferLock);
 
+  if (changed) {
+    _newValues = true;
+  }
   if (_receiveCallback) {
     _receiveCallback(changed);
   }
@@ -366,6 +369,7 @@ bool WirelessDMXReceiver::begin(WirelessDMXID ID, std::function<bool()> scanCall
     }
     delay(10);
   }
+  _newValues = true;   // the first values are new to the sketch, whatever they are
   return(true);
 }
 

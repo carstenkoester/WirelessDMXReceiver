@@ -31,6 +31,9 @@ void loop() {
 }
 ```
 
+`hasNewValues()` returns true if a value has changed since the last call. `onReceive()` sets a
+callback for every payload received.
+
 `isLocked()`, `getChannel()` and `getId()` report what was found; `rxCount()`, `rxInvalid()`,
 `rxSeqErrors()` and `rxOverruns()` count packets and errors.
 

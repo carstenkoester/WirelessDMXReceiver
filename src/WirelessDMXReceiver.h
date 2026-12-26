@@ -16,6 +16,7 @@
 #ifndef WirelessDMXReceiver_h
 #define WirelessDMXReceiver_h
 
+#include <atomic>
 #include <functional>
 
 #include "Arduino.h"
@@ -78,7 +79,7 @@ class WirelessDMXReceiver
 
     // Call receiveCallback for every payload received (about 540 per second), in the receive task:
     // keep it short. changed: at least one slot has a new value (transmitters repeat the universe all
-    // the time). Set it before begin().
+    // the time). Set it before begin(). A sketch that looks in loop() can use hasNewValues() instead.
     void onReceive(std::function<void(bool changed)> receiveCallback) { _receiveCallback = receiveCallback; };
 
     // Give up the transmitter when nothing has arrived from it for this long (0: never), and scan
@@ -94,6 +95,10 @@ class WirelessDMXReceiver
     //   false, too.
     // - the receive task has stopped running.
     bool isHealthy() const;
+
+    // True if at least one slot of the universe has changed since the last call, and the first time
+    // after begin(). Repeated data without a change does not count.
+    bool hasNewValues() { return _newValues.exchange(false); };
 
     // DMX addresses are 1..512. Addresses outside that range read as 0.
     uint8_t getValue(unsigned int address) const { return wdmx_get_slot(dmxBuffer, address); };
@@ -161,6 +166,7 @@ class WirelessDMXReceiver
     volatile bool _taskStop = false;            // ask the task to end
     volatile unsigned long _taskMillis = 0;     // when the task was last seen running
     std::function<void(bool changed)> _receiveCallback = nullptr;
+    std::atomic<bool> _newValues{false};   // hasNewValues()
 
     bool _capture;
 #ifdef WDMX_CAPTURE
