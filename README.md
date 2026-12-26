@@ -36,16 +36,21 @@ void loop() {
 
 `begin()` scans until it finds a transmitter, however long that takes. It returns false if the
 nRF24L01 does not respond (missing, badly wired or failed), at the start or during the scan; the
-receiver does not start then. To stop the scan yourself, pass a callback: it is called after every
-channel, and `begin()` returns false when it returns false (`radioConnected()` stays true). The
-radio is set up again before every pass over the channels, which also recovers a module that lost
-power for a moment. While receiving,
-`radioConnected()` turns false if the module stops responding (checked once a second while no
-data arrives).
+receiver does not start then. To stop the scan yourself, pass a callback: it is called about 100 times
+a second, and `begin()` returns false when it returns false (`isHealthy()` stays true).
 
-Once a transmitter is found, the receive task feeds the ESP32 task watchdog with every packet. With
-the core's default watchdog the board restarts after 5 s without data; raise it with
-`esp_task_wdt_reconfigure()` (see the example).
+**When the transmitter is gone**, the last values stay readable, and receiving goes on as soon as it
+is back. After 15 s without data (`setLossTimeout()`, 0 = never), the receiver gives it up and scans
+again, in the background: all channels, and all IDs if `begin()` got none. It tries the last
+transmitter's channel ten times a second in between, so a receiver that was only out of range has
+values again at once. `isLocked()` is false until it has found a transmitter, and `lastRxMillis()`
+tells when the last packet arrived.
+
+**When the module has a loose contact**, it answers again afterwards, but has forgotten its settings.
+The receiver notices while no data arrives (checked once a second), and before every pass of a scan,
+and sets the module up again. `isHealthy()` turns false if that does not help, or if the receive
+task has stopped running. The library never restarts the board and does not touch the task
+watchdog: what to do then is up to the sketch.
 
 Example: [`Receiver`](examples/Receiver/Receiver.ino). For DMX-controlled props built on this
 library, see [DMXGadget](https://github.com/carstenkoester/DMXGadget).
