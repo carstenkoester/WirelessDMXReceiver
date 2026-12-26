@@ -9,7 +9,8 @@
 */
 
 #include "WirelessDMXReceiver.h"
-#include <esp_task_wdt.h>
+
+#define WDMX_TASK_HUNG_MS   5000   // isHealthy(): the receive task passes its loop at least once a second
 
 /*
  * Helper function to convert a (Unit ID, Channel ID) tuple into the
@@ -53,25 +54,10 @@ bool WirelessDMXReceiver::_scanChannel()
 {
   wdmxReceiveBuffer rxBuf;
 
-  /*
-   * We've seen instances where the chip has poor contact and becomes unresponsive. begin() then
-   * stops scanning and reports it.
-   */
-  if (!_radio.isChipConnected()) {
-    Serial.printf("RF24 chip not responding\n");
-    _radioConnected = false;
-    return(false);
-  }
-
-  _radio.flush_rx();
-  _radio.openReadingPipe(0, _getAddress(_channel, _ID));
-  _radio.startListening();
-  _radio.setChannel(_channel);
-  if (_radio.getChannel() != _channel) {
-    // The module did not take the channel: it is not responding correctly. begin() stops
-    // scanning and reports it like a missing module.
-    Serial.printf("RF24 chip did not take channel %d (reads %d)\n", _channel, _radio.getChannel());
-    _radioConnected = false;
+  // We've seen instances where the chip has poor contact and becomes unresponsive, or answers but
+  // doesn't take the channel.
+  _tuneRadio();
+  if (!_checkRadio()) {
     return(false);
   }
   if (debug) {
@@ -99,11 +85,39 @@ bool WirelessDMXReceiver::_scanChannel()
   return(false);
 }
 
+// Try the last transmitter's channel and ID. If it is not there, go back to where the scan was.
+bool WirelessDMXReceiver::_scanHome()
+{
+  unsigned int channel = _channel;
+  WirelessDMXID id = _ID;
+  _channel = _homeChannel;
+  _ID = _homeID;
+  if (_scanChannel()) {
+    return(true);
+  }
+  _channel = channel;
+  _ID = id;
+  return(false);
+}
+
+// Scan one channel, and move on to the next one if there is no transmitter.
 void WirelessDMXReceiver::_scanNext()
 {
-  _locked = _scanChannel();
-  if (_locked) {
+  bool found = false;
+  if (_haveHome && (_scanCount++ % WDMX_SCAN_HOME_EVERY == 0)) {
+    found = _scanHome();
+  }
+  if (found || (_radioConnected && _scanChannel())) {
+    _haveHome = true;
+    _homeChannel = _channel;
+    _homeID = _ID;
+    _firstPayload = true;
+    _lastRxMillis = millis();
+    _locked = true;
     return;
+  }
+  if (!_radioConnected) {
+    return;   // try this channel again when the radio is back
   }
 
   // After the last channel, start over at channel 0. With an automatic ID, move on to the
@@ -114,91 +128,126 @@ void WirelessDMXReceiver::_scanNext()
     if (_configID == WirelessDMXID::Auto) {
       _ID = (_ID == WirelessDMXID::White) ? WirelessDMXID::Red : static_cast<WirelessDMXID>(static_cast<int>(_ID) + 1);
     }
+    // Before the next pass, set the radio up again. A module that lost power for a moment (loose
+    // contact) answers and takes the channel, but it is back to its power-on settings, among them
+    // another data rate, and would never receive anything.
+    _startRadio();
   }
-  return;
 }
 
-void WirelessDMXReceiver::_dmxReceiveLoop()
+// Receive one payload, or sleep a moment if there is none.
+void WirelessDMXReceiver::_receiveNext()
 {
   wdmxReceiveBuffer rxBuf;
-  uint8_t prevPayloadID = 0;
-  bool firstFrame = true;
 
-  unsigned long lastRadioCheck = millis();
+  if (_radio.rxFifoFull()) {
+    _rxOverruns++;
+  }
 
-  while (true) {
-    // While nothing arrives, check once a second that the radio still responds. (When it
-    // doesn't, nothing feeds the task watchdog either, and the application sees no data.)
-    if ((millis() - _lastRxMillis > 1000) && (millis() - lastRadioCheck > 1000)) {
-      lastRadioCheck = millis();
-      bool connected = _radio.isChipConnected();
-      if (!connected && _radioConnected) {
-        Serial.printf("RF24 chip not responding\n");
-      }
-      _radioConnected = connected;
-    }
+  if (!_radio.available()) {
+    // Nothing received: sleep one tick (1 ms) instead of polling the radio continuously,
+    // which kept core 0 about half busy. The radio's receive FIFO holds 3 payloads, about
+    // 5 ms at a full universe's ~540 payloads/s, so nothing is lost while the task sleeps.
+    // This needs a task priority above 0 (see begin()).
+    // (The nRF24L01's IRQ line would allow waiting for a payload instead, but adapter
+    // boards do not all connect it.)
+    vTaskDelay(1);
+    return;
+  }
 
-    if (_radio.rxFifoFull()) {
-      _rxOverruns++;
-    }
-
-    if (_radio.available())
-    {
-      /*
-        * Read DMX values from radio.
-        */
-      _radio.read(&rxBuf, sizeof(rxBuf));
+  _radio.read(&rxBuf, sizeof(rxBuf));
 
 #ifdef WDMX_CAPTURE
-      if (_capture) {
-        _captureBuffer.pushOverwrite(rxBuf);
-      }
+  if (_capture) {
+    _captureBuffer.pushOverwrite(rxBuf);
+  }
 #endif
 
-      if ((rxBuf.magic != WDMX_MAGIC_1) && (rxBuf.magic != WDMX_MAGIC_2)) {
-        // Received frame with unexpected magic number. Ignore.
-        _rxInvalid++;
-        continue;
-      }
+  // Ignore payloads with an unexpected magic number, or for slots beyond the universe
+  // (payloadID 19+ would write past dmxBuffer).
+  if (((rxBuf.magic != WDMX_MAGIC_1) && (rxBuf.magic != WDMX_MAGIC_2)) || (rxBuf.payloadID > WDMX_MAX_PAYLOAD_ID)) {
+    _rxInvalid++;
+    vTaskDelay(1);   // a disconnected module can look as if it had data all the time
+    return;
+  }
 
-      if (rxBuf.payloadID > WDMX_MAX_PAYLOAD_ID) {
-        // Packet for slots beyond the universe (payloadID 19+ would write past dmxBuffer). Ignore.
-        _rxInvalid++;
-        continue;
-      }
-
-      if (firstFrame) {
-        firstFrame = false;
-      } else {
-        if (((rxBuf.payloadID > 0) && (rxBuf.payloadID != prevPayloadID +1 )) || ((rxBuf.payloadID == 0) && prevPayloadID != rxBuf.highestChannelID/sizeof(rxBuf.dmxData))) {
-          // Received a frame with gap in sequence number. We'll process it but count the error.
-          _rxSeqErrors++;
-        }
-      }
-
-      _rxCount++;
-      prevPayloadID = rxBuf.payloadID;
-      esp_task_wdt_reset();
-      _lastRxMillis = millis();
-
-      // Put payload into dmx buffer. Packet 18 wraps past slot 512 to slot 1 (WirelessDMXPacket.h).
-      portENTER_CRITICAL(&_bufferLock);
-      bool changed = wdmx_apply_payload(dmxBuffer, rxBuf.payloadID, rxBuf.dmxData);
-      portEXIT_CRITICAL(&_bufferLock);
-
-      if (_receiveCallback) {
-        _receiveCallback(changed);
-      }
-    } else {
-      // Nothing received: sleep one tick (1 ms) instead of polling the radio continuously,
-      // which kept core 0 about half busy. The radio's receive FIFO holds 3 payloads, about
-      // 5 ms at a full universe's ~540 payloads/s, so nothing is lost while the task sleeps.
-      // This needs a task priority above 0 (see begin()).
-      // (The nRF24L01's IRQ line would allow waiting for a payload instead, but adapter
-      // boards do not all connect it.)
-      vTaskDelay(1);
+  if (_firstPayload) {
+    _firstPayload = false;
+  } else {
+    if (((rxBuf.payloadID > 0) && (rxBuf.payloadID != _prevPayloadID +1 )) || ((rxBuf.payloadID == 0) && _prevPayloadID != rxBuf.highestChannelID/sizeof(rxBuf.dmxData))) {
+      // Received a frame with gap in sequence number. We'll process it but count the error.
+      _rxSeqErrors++;
     }
   }
+
+  _rxCount++;
+  _prevPayloadID = rxBuf.payloadID;
+  _lastRxMillis = millis();
+
+  // Put payload into dmx buffer. Packet 18 wraps past slot 512 to slot 1 (WirelessDMXPacket.h).
+  portENTER_CRITICAL(&_bufferLock);
+  bool changed = wdmx_apply_payload(dmxBuffer, rxBuf.payloadID, rxBuf.dmxData);
+  portEXIT_CRITICAL(&_bufferLock);
+
+  if (_receiveCallback) {
+    _receiveCallback(changed);
+  }
+}
+
+// The receive task: scan until there is a transmitter, then receive; scan again when it is gone.
+void WirelessDMXReceiver::_dmxReceiveLoop()
+{
+  while (!_taskStop) {
+    _taskMillis = millis();
+
+    if (!_radioConnected) {
+      // _checkRadio() has already tried to set it up again: go on trying once a second.
+      vTaskDelay(pdMS_TO_TICKS(1000));
+      if (_startRadio()) {
+        Serial.printf("RF24 chip responds again\n");
+        _tuneRadio();
+      }
+    } else if (!_locked) {
+      _scanNext();
+    } else {
+      // (All in this task: _lastRxMillis cannot change between reading it and millis().)
+      unsigned long silentMillis = millis() - _lastRxMillis;
+      if ((_lossTimeout > 0) && (silentMillis > _lossTimeout)) {
+        Serial.printf("Nothing received for %lu ms, scanning for a transmitter\n", (unsigned long) _lossTimeout);
+        _channel = 0;   // with an automatic ID, starting with the ID we had
+        _locked = false;
+        _startRadio();
+      } else {
+        if ((silentMillis > 1000) && (millis() - _lastRadioCheck > 1000)) {
+          _lastRadioCheck = millis();
+          _checkRadio();
+        }
+        _receiveNext();
+      }
+    }
+  }
+  _taskRunning = false;
+  vTaskDelete(NULL);
+}
+
+void WirelessDMXReceiver::_stopReceiveTask()
+{
+  _taskStop = true;
+  while (_taskRunning) {
+    delay(1);
+  }
+  _locked = false;
+}
+
+bool WirelessDMXReceiver::isHealthy() const
+{
+  if (!_radioConnected) {
+    return(false);
+  }
+  // Read the task's time first: updated in between, it would be newer than "now", and the
+  // difference would wrap to a huge number.
+  unsigned long taskMillis = _taskMillis;
+  return(!_taskRunning || (millis() - taskMillis < WDMX_TASK_HUNG_MS));
 }
 
 void WirelessDMXReceiver::getValues(unsigned int startAddress, unsigned int length, void* buffer) const
@@ -240,8 +289,38 @@ bool WirelessDMXReceiver::_startRadio()
   return(true);
 }
 
+// Listen on _channel, for transmitters with _ID.
+void WirelessDMXReceiver::_tuneRadio()
+{
+  _radio.flush_rx();
+  _radio.openReadingPipe(0, _getAddress(_channel, _ID));
+  _radio.startListening();
+  _radio.setChannel(_channel);
+}
+
+// Check that the radio responds and still has our settings; if not, set it up again. After a loose
+// contact it responds normally, but has its power-on settings: another channel and data rate.
+// Sets _radioConnected.
+bool WirelessDMXReceiver::_checkRadio()
+{
+  auto ok = [this] {
+    return _radio.isChipConnected() && (_radio.getChannel() == _channel) && (_radio.getDataRate() == RF24_250KBPS);
+  };
+  if (ok()) {
+    return(true);
+  }
+  Serial.printf("RF24 chip not responding or has lost its settings, setting it up again\n");
+  if (_startRadio()) {
+    _tuneRadio();
+    _radioConnected = ok();
+  }
+  return(_radioConnected);
+}
+
 bool WirelessDMXReceiver::begin(WirelessDMXID ID, std::function<bool()> scanCallback)
 {
+  _stopReceiveTask();   // if begin() was called before
+
   if (!_startRadio()) {
     return(false);
   }
@@ -250,44 +329,23 @@ bool WirelessDMXReceiver::begin(WirelessDMXID ID, std::function<bool()> scanCall
     _radio.printPrettyDetails();
   }
 
-  // Initial configuration to begin scanning
+  // Where the scan begins
   _configID = ID;
+  _ID = (_configID == WirelessDMXID::Auto) ? WirelessDMXID::Red : _configID;
   _channel = 0;
-  _locked = false;
-  if (_configID == WirelessDMXID::Auto) {
-    _ID = WirelessDMXID::Red;
-  } else {
-    _ID = _configID;
-  }
-
-  // Scan for a transmitter, over and over.
-  while (!_locked) {
-    _scanNext();
-    if (!_radioConnected) {
-      return(false);
-    }
-    if (_locked) {
-      break;
-    }
-    if (scanCallback && !scanCallback()) {
-      return(false);
-    }
-    // Before the next pass, set the radio up again. A module that lost power for a moment (loose
-    // contact) answers and takes the channel, but it is back to its power-on settings, among them
-    // another data rate, and would never receive anything.
-    if (_channel == 0 && !_startRadio()) {
-      return(false);
-    }
-  }
+  _haveHome = false;
 
   // Clear the DMX buffer
   memset(&dmxBuffer, 0x00, sizeof(dmxBuffer)); // Clear DMX buffer
 
   // Start the receive task. Its priority must be above the idle task's (0): at priority 0 the
-  // two share core 0 and the 1 ms sleep in _dmxReceiveLoop() really took 2 ms, close to the
+  // two share core 0 and the 1 ms sleep in _receiveNext() really took 2 ms, close to the
   // ~1.85 ms between payloads. The radio then often got into a state where it returned the
   // same payloads again and again (issue #18).
-  xTaskCreatePinnedToCore(
+  _taskMillis = millis();
+  _taskStop = false;
+  _taskRunning = true;
+  if (xTaskCreatePinnedToCore(
     _startDMXReceiveThread, /* Function to implement the task */
     "DMX Receive Thread",   /* Name of the task */
     10000,                  /* Stack size in bytes */
@@ -295,8 +353,19 @@ bool WirelessDMXReceiver::begin(WirelessDMXID ID, std::function<bool()> scanCall
     1,                      /* Priority of the task */
     &_dmxReceiveTask,       /* Task handle. */
     0                       /* Core where the task should run */
-  );
-  esp_task_wdt_add(_dmxReceiveTask);
+  ) != pdPASS) {
+    _taskRunning = false;
+    return(false);
+  }
+
+  // Wait for the first transmitter.
+  while (!_locked) {
+    if (!isHealthy() || (scanCallback && !scanCallback())) {
+      _stopReceiveTask();
+      return(false);
+    }
+    delay(10);
+  }
   return(true);
 }
 

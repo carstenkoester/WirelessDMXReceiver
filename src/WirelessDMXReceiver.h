@@ -16,6 +16,8 @@
 #ifndef WirelessDMXReceiver_h
 #define WirelessDMXReceiver_h
 
+#include <functional>
+
 #include "Arduino.h"
 #include <nRF24L01.h>
 #include <RF24.h>
@@ -28,6 +30,8 @@
 #define WDMX_PAYLOAD_SIZE              32   // Payload size in the NRF24L01 protocol
 #define WDMX_MAX_CHANNEL              125   // nRF24L01 RF channels are 0..125 (2400..2525 MHz)
 #define WDMX_HEADER_SIZE                4   // Header size in the NRF24L01 protocol
+#define WDMX_LOSS_TIMEOUT_MS        15000   // Search again after this long without data (setLossTimeout)
+#define WDMX_SCAN_HOME_EVERY           10   // Scan after a signal loss: every 10th try is the last transmitter's channel
 #define WDMX_MAGIC_1                 0x80   // Magic number in byte 0 of most packets
 #define WDMX_MAGIC_2                 0xA0   // Sent by some transmitters instead at the start of each new DMX frame
 
@@ -61,12 +65,12 @@ class WirelessDMXReceiver
     
     WirelessDMXReceiver(int cePin, int csnPin);
 
-    // Start the radio and scan for a transmitter, until one is found. Returns false, without
-    // starting to receive,
+    // Start the radio and the receive task, which scans for a transmitter, and wait until it has
+    // found one, however long that takes. Returns false, with the receive task stopped,
     // - if the nRF24L01 does not respond (missing, badly wired or failed), at the start or during
-    //   the scan: radioConnected() is false then;
-    // - if scanCallback returns false. It is called after every channel, about 100 times a
-    //   second: return true to go on scanning.
+    //   the scan: isHealthy() is false then;
+    // - if scanCallback returns false. It is called about 100 times a second: return true to go on
+    //   scanning.
     // The radio is set up again before every pass over the channels, so the scan also recovers
     // from a module that lost power for a moment.
     bool begin(WirelessDMXID ID = WirelessDMXID::Auto);
@@ -77,9 +81,19 @@ class WirelessDMXReceiver
     // the time). Set it before begin().
     void onReceive(std::function<void(bool changed)> receiveCallback) { _receiveCallback = receiveCallback; };
 
-    // False once the nRF24L01 stopped responding. Checked in begin(), during the scan, and once
-    // a second while receiving nothing.
-    bool radioConnected() const { return (_radioConnected); };
+    // Give up the transmitter when nothing has arrived from it for this long (0: never), and scan
+    // for one in the background, as in begin(). isLocked() is false until one is found; the last
+    // values stay readable. The scan tries the last transmitter's channel and ID again every 0.1 s:
+    // a receiver that was only out of range has values again at once, however long it was away.
+    void setLossTimeout(unsigned long ms) { _lossTimeout = ms; };
+
+    // False if the receiver has a fault that it could not repair itself:
+    // - the nRF24L01 does not respond. Checked during the scan, and once a second while nothing
+    //   arrives. If it responds but has lost its settings (a loose contact), or stops responding
+    //   for a moment, the receive task sets it up again and goes on. It keeps trying while this is
+    //   false, too.
+    // - the receive task has stopped running.
+    bool isHealthy() const;
 
     // DMX addresses are 1..512. Addresses outside that range read as 0.
     uint8_t getValue(unsigned int address) const { return wdmx_get_slot(dmxBuffer, address); };
@@ -90,6 +104,7 @@ class WirelessDMXReceiver
 
     WirelessDMXID getId() const { return (_ID); };
     const unsigned int getChannel() const { return (_channel); };
+    // Receiving from a transmitter: false while scanning, also after a signal loss (setLossTimeout).
     const bool isLocked() const { return (_locked); };
     const unsigned int rxCount() const { return (_rxCount); };
     const unsigned int rxInvalid() const { return (_rxInvalid); };
@@ -98,7 +113,7 @@ class WirelessDMXReceiver
     const unsigned long lastRxMillis() const { return (_lastRxMillis); };
 
     uint8_t dmxBuffer[DMX_BUFSIZE];
-    bool debug;
+    bool debug = false;
 
     void startCapture();
     void stopCapture();
@@ -107,8 +122,13 @@ class WirelessDMXReceiver
 
   private:
     bool _startRadio();
+    void _tuneRadio();
+    bool _checkRadio();
     bool _scanChannel();
+    bool _scanHome();
     void _scanNext();
+    void _receiveNext();
+    void _stopReceiveTask();
     void _dmxReceiveLoop();
 
     static void _startDMXReceiveThread(void*);
@@ -117,9 +137,17 @@ class WirelessDMXReceiver
     WirelessDMXID _configID;
     WirelessDMXID _ID;
     unsigned int _channel;
-    bool _locked;
+    volatile bool _locked = false;
+    bool _haveHome = false;          // the last transmitter's channel and ID, once there was one
+    unsigned int _homeChannel = 0;
+    WirelessDMXID _homeID = WirelessDMXID::Auto;
+    unsigned int _scanCount = 0;
     volatile bool _radioConnected = false;
-    unsigned long _lastRxMillis = 0;
+    volatile unsigned long _lastRxMillis = 0;
+    volatile unsigned long _lossTimeout = WDMX_LOSS_TIMEOUT_MS;
+    unsigned long _lastRadioCheck = 0;
+    bool _firstPayload = true;       // no sequence check for the first one after a scan
+    uint8_t _prevPayloadID = 0;
 
     unsigned int _rxCount = 0;     // Number of frames received
     unsigned int _rxInvalid = 0;   // Number of frames with invalid header
@@ -129,6 +157,9 @@ class WirelessDMXReceiver
     RF24 _radio;
     mutable portMUX_TYPE _bufferLock = portMUX_INITIALIZER_UNLOCKED;   // receive task vs. getValues()
     TaskHandle_t _dmxReceiveTask;
+    volatile bool _taskRunning = false;
+    volatile bool _taskStop = false;            // ask the task to end
+    volatile unsigned long _taskMillis = 0;     // when the task was last seen running
     std::function<void(bool changed)> _receiveCallback = nullptr;
 
     bool _capture;
